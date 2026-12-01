@@ -1045,6 +1045,8 @@
     const FIREBASE_DB_URL = "https://abdulla-cafe-default-rtdb.firebaseio.com";
     const STORAGE_KEY = "abdulla_cafe_menu_cache_v14";
     const VERSION_KEY = "abdulla_cafe_menu_ver_v14";
+    const CACHE_TIME_KEY = "abdulla_cafe_menu_cache_ts_v14";
+    const CACHE_EXPIRE_MS = 20 * 60 * 1000;
     const PASS_CACHE_KEY = "abdulla_cafe_admin_hash_v14";
     const THEME_KEY = "abdulla_cafe_theme_v14";
     const VERSION_CHECK_INTERVAL_MS = 10000;
@@ -1100,6 +1102,7 @@
       activeCategory: "all",
       searchQuery: "",
       isAdminAuthenticated: false,
+      isAdminLoginOpen: false,
       failedLoginAttempts: 0,
       loginLockUntil: 0,
       editingItemId: null,
@@ -1268,9 +1271,26 @@
       return { brand, categories, items };
     }
 
+    function clearExpiredMenuCache() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(VERSION_KEY);
+        localStorage.removeItem(CACHE_TIME_KEY);
+      } catch {}
+    }
+
+    function touchMenuCacheTimestamp() {
+      try {
+        if (localStorage.getItem(STORAGE_KEY)) {
+          localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
+        }
+      } catch {}
+    }
+
     function saveLocalCache(data, version = null) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
         if (version !== null) {
           localStorage.setItem(VERSION_KEY, String(version));
         }
@@ -1284,7 +1304,12 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         const ver = localStorage.getItem(VERSION_KEY);
+        const savedAt = Number(localStorage.getItem(CACHE_TIME_KEY) || 0);
         if (!raw) return null;
+        if (!savedAt || Date.now() - savedAt > CACHE_EXPIRE_MS) {
+          clearExpiredMenuCache();
+          return null;
+        }
         return {
           data: normalizeMenuData(JSON.parse(raw)),
           version: ver || null
@@ -1299,6 +1324,9 @@
       if (cached) {
         state.data = cached.data;
         if (cached.version) state.knownVersion = cached.version;
+      } else {
+        state.data = cloneData(DEFAULT_DATA);
+        state.knownVersion = null;
       }
       state.usingFallbackCache = true;
       updateCacheBadge();
@@ -1566,6 +1594,7 @@
     }
 
     function closeModal() {
+      state.isAdminLoginOpen = false;
       document.getElementById("modalBackdrop").classList.remove("open");
     }
 
@@ -1680,6 +1709,22 @@
       updatePhotoPreview();
     }
 
+    function clearAdminRouteUrl() {
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.hash === "#admin") {
+        url.hash = "";
+        changed = true;
+      }
+      if (url.searchParams.has("admin")) {
+        url.searchParams.delete("admin");
+        changed = true;
+      }
+      if (changed) {
+        history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+    }
+
     function showAdminPanelUI() {
       populateBrandForm();
       renderAdminLists();
@@ -1696,6 +1741,7 @@
         return;
       }
 
+      state.isAdminLoginOpen = true;
       openModal(`
         <h3 style="font-size:18px; font-weight:800; margin-bottom:6px;">🔐 Admin panelga kirish</h3>
         <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
@@ -1712,7 +1758,7 @@
           />
           <div id="adminLoginError" style="font-size:12px; color:#f87171; min-height:18px; margin-bottom:10px;"></div>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="admin-mini-btn" style="flex:1; padding:11px;" onclick="closeModal()">Bekor qilish</button>
+            <button type="button" class="admin-mini-btn" style="flex:1; padding:11px;" onclick="cancelAdminLogin()">Bekor qilish</button>
             <button type="submit" class="copy-action-btn" style="flex:1;" id="adminLoginSubmitBtn">Kirish</button>
           </div>
         </form>
@@ -1722,6 +1768,12 @@
         const input = document.getElementById("adminLoginInput");
         if (input) input.focus();
       }, 60);
+    }
+
+    function cancelAdminLogin() {
+      state.isAdminLoginOpen = false;
+      closeModal();
+      clearAdminRouteUrl();
     }
 
     async function submitAdminLogin(e) {
@@ -1749,6 +1801,7 @@
 
         if (enteredHash === expectedHash) {
           state.isAdminAuthenticated = true;
+          state.isAdminLoginOpen = false;
           state.failedLoginAttempts = 0;
           state.loginLockUntil = 0;
           closeModal();
@@ -1821,17 +1874,23 @@
       }
     }
 
-    function lockAdminSession() {
+    function destroyAdminSessionImmediately() {
       state.isAdminAuthenticated = false;
-      closeAdminDrawer();
-      if (window.location.hash === "#admin") {
-        history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (state.isAdminLoginOpen) {
+        state.isAdminLoginOpen = false;
+        closeModal();
       }
+      document.getElementById("adminDrawer")?.classList.remove("open");
+      clearAdminRouteUrl();
+    }
+
+    function lockAdminSession() {
+      destroyAdminSessionImmediately();
       showToast("Admin sessiyasi yopildi");
     }
 
     function closeAdminDrawer() {
-      document.getElementById("adminDrawer").classList.remove("open");
+      destroyAdminSessionImmediately();
     }
 
     function populateBrandForm() {
@@ -2117,7 +2176,13 @@
       });
 
       document.getElementById("modalBackdrop").addEventListener("click", e => {
-        if (e.target.id === "modalBackdrop") closeModal();
+        if (e.target.id === "modalBackdrop") {
+          if (state.isAdminLoginOpen) {
+            cancelAdminLogin();
+          } else {
+            closeModal();
+          }
+        }
       });
 
       document.getElementById("admPhotoFile").addEventListener("change", async e => {
@@ -2153,6 +2218,8 @@
       });
 
       window.addEventListener("hashchange", openAdminFromHashIfRequested);
+      window.addEventListener("pagehide", destroyAdminSessionImmediately);
+      window.addEventListener("beforeunload", destroyAdminSessionImmediately);
       window.addEventListener("online", () => {
         state.consecutiveSyncErrors = 0;
         checkAndSyncMenu(true);
@@ -2160,7 +2227,17 @@
       window.addEventListener("offline", () => activateFallbackCache(false));
       window.addEventListener("focus", () => checkAndSyncMenu(false));
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) checkAndSyncMenu(false);
+        if (document.hidden) {
+          destroyAdminSessionImmediately();
+          touchMenuCacheTimestamp();
+        } else {
+          if (!loadLocalCache()) {
+            state.data = cloneData(DEFAULT_DATA);
+            state.knownVersion = null;
+            renderAll();
+          }
+          checkAndSyncMenu(false);
+        }
       });
     }
 
