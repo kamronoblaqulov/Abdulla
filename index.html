@@ -939,7 +939,7 @@
       <div id="adminCategoriesList" style="margin-top:10px;"></div>
     </div>
 
-    <div class="admin-section">
+    <div class="admin-section" id="admProductFormSection">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size:13px; font-weight:800;" id="admFormTitle">Yangi mahsulot qo‘shish</span>
         <button type="button" class="admin-mini-btn" id="admCancelEditBtn" style="display:none;" onclick="cancelEditItem()">Bekor</button>
@@ -968,7 +968,7 @@
       <input type="url" id="admPhotoUrl" class="admin-field" placeholder="https://... (ixtiyoriy)" />
 
       <label class="admin-label" for="admIcon">Emoji</label>
-      <input type="text" id="admIcon" class="admin-field" placeholder="Masalan: 🍵 yoki ☕" value="☕" />
+      <input type="text" id="admIcon" class="admin-field" placeholder="Masalan: 🍵 yoki ☕" />
 
       <label class="admin-label" for="admBadge">Yorliq (ixtiyoriy)</label>
       <input type="text" id="admBadge" class="admin-field" placeholder="Masalan: Klassik, Yangi, Tavsiya" />
@@ -1651,7 +1651,9 @@
       const label = document.getElementById("admPhotoLabel");
       const clearBtn = document.getElementById("admClearPhotoBtn");
       const urlInput = document.getElementById("admPhotoUrl");
-      const iconVal = document.getElementById("admIcon").value || "☕";
+      const catId = document.getElementById("admCategory")?.value;
+      const catObj = state.data.categories.find(c => c.id === catId);
+      const iconVal = document.getElementById("admIcon").value.trim() || catObj?.icon || "☕";
       const urlVal = urlInput ? urlInput.value.trim() : "";
       const activeSrc = urlVal || state.draftPhotoData;
 
@@ -1915,10 +1917,18 @@
       document.getElementById("admPrice").value = item.price;
       document.getElementById("admCategory").value = item.category;
       document.getElementById("admPhotoUrl").value = isHttpUrl ? item.photoData : "";
-      document.getElementById("admIcon").value = item.icon || "☕";
+      document.getElementById("admIcon").value = item.icon || "";
       document.getElementById("admBadge").value = item.badge || "";
       document.getElementById("admDesc").value = item.desc || "";
       updatePhotoPreview();
+
+      const formSection = document.getElementById("admProductFormSection");
+      if (formSection) {
+        formSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      setTimeout(() => {
+        document.getElementById("admTitle")?.focus({ preventScroll: true });
+      }, 280);
     }
 
     function cancelEditItem() {
@@ -1931,7 +1941,7 @@
       document.getElementById("admPrice").value = "";
       document.getElementById("admPhotoFile").value = "";
       document.getElementById("admPhotoUrl").value = "";
-      document.getElementById("admIcon").value = "☕";
+      document.getElementById("admIcon").value = "";
       document.getElementById("admBadge").value = "";
       document.getElementById("admDesc").value = "";
       updatePhotoPreview();
@@ -1942,7 +1952,8 @@
       const price = Math.max(0, Number(document.getElementById("admPrice").value || 0));
       const category = document.getElementById("admCategory").value;
       const photoUrl = document.getElementById("admPhotoUrl").value.trim();
-      const icon = document.getElementById("admIcon").value.trim() || "☕";
+      const catObj = state.data.categories.find(c => c.id === category);
+      const icon = document.getElementById("admIcon").value.trim() || catObj?.icon || "☕";
       const badge = document.getElementById("admBadge").value.trim();
       const desc = document.getElementById("admDesc").value.trim();
 
@@ -2131,6 +2142,7 @@
 
       document.getElementById("admPhotoUrl").addEventListener("input", updatePhotoPreview);
       document.getElementById("admIcon").addEventListener("input", updatePhotoPreview);
+      document.getElementById("admCategory").addEventListener("change", updatePhotoPreview);
 
       document.getElementById("importJsonFile").addEventListener("change", e => {
         const file = e.target.files?.[0];
