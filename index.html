@@ -1045,8 +1045,6 @@
     const FIREBASE_DB_URL = "https://abdulla-cafe-default-rtdb.firebaseio.com";
     const STORAGE_KEY = "abdulla_cafe_menu_cache_v14";
     const VERSION_KEY = "abdulla_cafe_menu_ver_v14";
-    const CACHE_TIME_KEY = "abdulla_cafe_menu_cache_ts_v14";
-    const CACHE_EXPIRE_MS = 20 * 60 * 1000;
     const PASS_CACHE_KEY = "abdulla_cafe_admin_hash_v14";
     const THEME_KEY = "abdulla_cafe_theme_v14";
     const VERSION_CHECK_INTERVAL_MS = 10000;
@@ -1165,7 +1163,7 @@
         <h3 style="font-size:18px; font-weight:800; margin-bottom:8px;">💾 Kesh zaxira rejimi faol</h3>
         <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:14px;">
           Hozir ma’lumotlar bazasiga vaqtincha ulanib bo‘lmadi yoki tarmoq uzilgan.
-          Menyu telefon xotirasidagi saqlangan keshdan ishlamoqda.
+          Menyu vaqtinchalik xotiradagi keshdan ishlamoqda.
         </p>
         <button type="button" class="copy-action-btn" style="width:100%;" onclick="closeModal(); state.consecutiveSyncErrors = 0; checkAndSyncMenu(true);">
           Qayta ulanib ko‘rish
@@ -1271,45 +1269,30 @@
       return { brand, categories, items };
     }
 
-    function clearExpiredMenuCache() {
+    function clearPersistedMenuCache() {
       try {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(VERSION_KEY);
-        localStorage.removeItem(CACHE_TIME_KEY);
-      } catch {}
-    }
-
-    function touchMenuCacheTimestamp() {
-      try {
-        if (localStorage.getItem(STORAGE_KEY)) {
-          localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
-        }
+        localStorage.removeItem("abdulla_cafe_menu_cache_ts_v14");
       } catch {}
     }
 
     function saveLocalCache(data, version = null) {
+      clearPersistedMenuCache();
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         if (version !== null) {
-          localStorage.setItem(VERSION_KEY, String(version));
+          sessionStorage.setItem(VERSION_KEY, String(version));
         }
-      } catch (err) {
-        console.warn("localStorage sig‘imi to‘lgan:", err);
-        showToast("Telefon xotirasi to‘ldi — rasmlarni havola orqali qo‘shing");
-      }
+      } catch {}
     }
 
     function loadLocalCache() {
+      clearPersistedMenuCache();
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const ver = localStorage.getItem(VERSION_KEY);
-        const savedAt = Number(localStorage.getItem(CACHE_TIME_KEY) || 0);
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        const ver = sessionStorage.getItem(VERSION_KEY);
         if (!raw) return null;
-        if (!savedAt || Date.now() - savedAt > CACHE_EXPIRE_MS) {
-          clearExpiredMenuCache();
-          return null;
-        }
         return {
           data: normalizeMenuData(JSON.parse(raw)),
           version: ver || null
@@ -1399,7 +1382,7 @@
       } catch (err) {
         console.error("Firebase yozish xatosi:", err);
         activateFallbackCache(false);
-        showToast("Baza xatosi: o‘zgarish telefon keshida saqlandi");
+        showToast("Baza xatosi: o‘zgarish vaqtinchalik keshda saqlandi");
         return false;
       }
     }
@@ -1884,6 +1867,19 @@
       clearAdminRouteUrl();
     }
 
+    function wipeAllCachesImmediately() {
+      clearPersistedMenuCache();
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(VERSION_KEY);
+      } catch {}
+      state.data = cloneData(DEFAULT_DATA);
+      state.knownVersion = null;
+      state.usingFallbackCache = false;
+      updateCacheBadge();
+      renderAll();
+    }
+
     function lockAdminSession() {
       destroyAdminSessionImmediately();
       showToast("Admin sessiyasi yopildi");
@@ -2218,8 +2214,14 @@
       });
 
       window.addEventListener("hashchange", openAdminFromHashIfRequested);
-      window.addEventListener("pagehide", destroyAdminSessionImmediately);
-      window.addEventListener("beforeunload", destroyAdminSessionImmediately);
+      window.addEventListener("pagehide", () => {
+        destroyAdminSessionImmediately();
+        wipeAllCachesImmediately();
+      });
+      window.addEventListener("beforeunload", () => {
+        destroyAdminSessionImmediately();
+        wipeAllCachesImmediately();
+      });
       window.addEventListener("online", () => {
         state.consecutiveSyncErrors = 0;
         checkAndSyncMenu(true);
@@ -2229,14 +2231,9 @@
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           destroyAdminSessionImmediately();
-          touchMenuCacheTimestamp();
+          wipeAllCachesImmediately();
         } else {
-          if (!loadLocalCache()) {
-            state.data = cloneData(DEFAULT_DATA);
-            state.knownVersion = null;
-            renderAll();
-          }
-          checkAndSyncMenu(false);
+          checkAndSyncMenu(true);
         }
       });
     }
@@ -2247,6 +2244,7 @@
         if (savedTheme) applyTheme(savedTheme);
       } catch {}
 
+      clearPersistedMenuCache();
       const cached = loadLocalCache();
       if (cached) {
         state.data = cached.data;
