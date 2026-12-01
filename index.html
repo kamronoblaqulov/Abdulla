@@ -51,7 +51,6 @@
       color: var(--text-primary);
       min-height: 100vh;
       overflow-x: hidden;
-      transition: background-color 0.4s ease, color 0.4s ease;
       line-height: 1.5;
     }
 
@@ -71,8 +70,6 @@
       position: absolute;
       border-radius: 50%;
       filter: blur(85px);
-      will-change: transform;
-      animation: drift 20s infinite alternate ease-in-out;
     }
 
     .sphere-1 {
@@ -90,7 +87,6 @@
       background: radial-gradient(circle, rgba(194, 98, 42, 0.18), transparent 70%);
       bottom: 5%;
       right: -80px;
-      animation-delay: -7s;
     }
 
     .sphere-3 {
@@ -99,7 +95,6 @@
       background: radial-gradient(circle, rgba(245, 190, 109, 0.14), transparent 70%);
       top: 42%;
       left: -90px;
-      animation-delay: -13s;
     }
 
     .pattern-overlay {
@@ -109,11 +104,6 @@
       background-size: 26px 26px;
       -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 82%);
       mask-image: radial-gradient(ellipse at center, black 35%, transparent 82%);
-    }
-
-    @keyframes drift {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(25px, 35px) scale(1.12); }
     }
 
     .app-shell {
@@ -151,7 +141,6 @@
       font-weight: 700;
       color: var(--text-primary);
       box-shadow: 0 4px 20px rgba(0,0,0,0.22);
-      transition: all 0.25s ease;
     }
 
     .live-badge.is-open {
@@ -190,19 +179,12 @@
       border-radius: 50%;
       background: #22c55e;
       box-shadow: 0 0 12px #22c55e;
-      animation: pulse 2s infinite;
       flex-shrink: 0;
     }
 
     .pulse-dot.closed {
       background: #ef4444;
       box-shadow: 0 0 12px #ef4444;
-      animation: none;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(0.8); opacity: 0.45; }
     }
 
     .theme-switch {
@@ -218,12 +200,6 @@
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: all 0.25s ease;
-    }
-
-    .theme-switch:hover {
-      border-color: var(--border-gold);
-      transform: translateY(-1px);
     }
 
     .hero-card {
@@ -316,17 +292,10 @@
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.22s ease;
     }
 
     [data-theme="light"] .action-tile {
       background: rgba(66, 44, 24, 0.04);
-    }
-
-    .action-tile:hover {
-      border-color: var(--border-gold);
-      background: rgba(224, 159, 69, 0.1);
-      transform: translateY(-2px);
     }
 
     .tile-icon {
@@ -376,7 +345,6 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: all 0.22s ease;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -414,7 +382,6 @@
       color: var(--text-primary);
       font-size: 14px;
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
     }
 
     .search-field:focus {
@@ -449,17 +416,10 @@
       -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
-      transition: all 0.24s ease;
       cursor: pointer;
       position: relative;
       overflow: hidden;
       height: 100%;
-    }
-
-    .drink-card:hover {
-      background: var(--bg-card-hover);
-      border-color: var(--border-gold);
-      transform: translateY(-2px);
     }
 
     .drink-card.sold-out {
@@ -593,16 +553,10 @@
       border-top: 1px solid var(--border-gold);
       border-radius: 30px 30px 0 0;
       padding: 22px 22px 34px;
-      animation: riseUp 0.28s ease-out;
       max-height: 85dvh;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
-    }
-
-    @keyframes riseUp {
-      from { transform: translateY(100%); }
-      to { transform: translateY(0); }
     }
 
     .sheet-bar {
@@ -654,7 +608,7 @@
       box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55);
       z-index: 55;
       transform: translateX(100%);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.25s ease;
       padding: 20px 18px 110px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
@@ -695,7 +649,6 @@
       height: 100%;
       border-radius: 99px;
       background: linear-gradient(90deg, #22c55e, var(--accent-bright));
-      transition: width 0.3s ease;
     }
 
     .admin-label {
@@ -797,7 +750,7 @@
       font-size: 13px;
       font-weight: 800;
       z-index: 80;
-      transition: transform 0.3s ease;
+      transition: transform 0.25s ease;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
     }
 
@@ -1106,6 +1059,7 @@
       draftPhotoData: "",
       knownVersion: null,
       lastRenderedSignature: "",
+      lastRenderedMenuHtml: "",
       usingFallbackCache: false,
       consecutiveSyncErrors: 0,
       isSyncing: false,
@@ -1313,7 +1267,7 @@
       }
       state.usingFallbackCache = true;
       updateCacheBadge();
-      renderAll(true);
+      renderAll(false);
       if (notify) {
         showToast("Baza vaqtincha javob bermadi — kesh ochildi");
       }
@@ -1408,7 +1362,7 @@
           state.usingFallbackCache = false;
           state.consecutiveSyncErrors = 0;
           updateCacheBadge();
-          renderAll(forceFull);
+          renderAll(false);
           return;
         }
 
@@ -1420,7 +1374,7 @@
         state.consecutiveSyncErrors = 0;
         saveLocalCache(normalized, resolvedVer);
         updateCacheBadge();
-        renderAll(forceFull);
+        renderAll(false);
         if (forceFull && state.isAdminAuthenticated) {
           populateBrandForm();
           renderAdminLists();
@@ -1504,7 +1458,7 @@
     function selectCategory(catId) {
       state.activeCategory = catId;
       renderCategories();
-      renderMenu();
+      renderMenu(true);
     }
 
     function getFilteredItems() {
@@ -1518,7 +1472,7 @@
       });
     }
 
-    function renderMenu() {
+    function renderMenu(force = false) {
       const container = document.getElementById("menuContainer");
       const titleEl = document.getElementById("currentCategoryTitle");
       const countEl = document.getElementById("itemsCount");
@@ -1530,19 +1484,21 @@
       countEl.textContent = `${items.length} ta`;
 
       if (!items.length) {
-        container.style.gridTemplateColumns = "1fr";
-        container.innerHTML = `
+        const emptyHtml = `
           <div style="text-align:center; padding:36px 16px; color:var(--text-secondary); font-size:14px;">
             Mos mahsulot topilmadi.
           </div>
         `;
+        if (!force && emptyHtml === state.lastRenderedMenuHtml) return;
+        state.lastRenderedMenuHtml = emptyHtml;
+        container.style.gridTemplateColumns = "1fr";
+        container.innerHTML = emptyHtml;
         return;
       }
 
-      container.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
-      container.innerHTML = items.map(item => {
+      const nextHtml = items.map(item => {
         const visualContent = item.photoData
-          ? `<img src="${escapeHtml(item.photoData)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+          ? `<img src="${escapeHtml(item.photoData)}" alt="${escapeHtml(item.title)}" />`
           : `<span>${escapeHtml(item.icon || "☕")}</span>`;
 
         return `
@@ -1564,6 +1520,11 @@
           </article>
         `;
       }).join("");
+
+      if (!force && nextHtml === state.lastRenderedMenuHtml) return;
+      state.lastRenderedMenuHtml = nextHtml;
+      container.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+      container.innerHTML = nextHtml;
     }
 
     function openModal(html) {
@@ -1872,6 +1833,7 @@
       } catch {}
       state.knownVersion = null;
       state.lastRenderedSignature = "";
+      state.lastRenderedMenuHtml = "";
       state.usingFallbackCache = false;
       updateCacheBadge();
     }
@@ -2158,7 +2120,7 @@
       state.lastRenderedSignature = signature;
       renderBrand();
       renderCategories();
-      renderMenu();
+      renderMenu(force);
       updateStorageMeter();
     }
 
@@ -2167,7 +2129,7 @@
 
       document.getElementById("searchInput").addEventListener("input", e => {
         state.searchQuery = e.target.value || "";
-        renderMenu();
+        renderMenu(true);
       });
 
       document.getElementById("modalBackdrop").addEventListener("click", e => {
@@ -2223,7 +2185,7 @@
       });
       window.addEventListener("online", () => {
         state.consecutiveSyncErrors = 0;
-        checkAndSyncMenu(true);
+        checkAndSyncMenu(false);
       });
       window.addEventListener("offline", () => activateFallbackCache(false));
       document.addEventListener("visibilitychange", () => {
@@ -2234,7 +2196,7 @@
       });
     }
 
-    function initApp() {
+    async function initApp() {
       try {
         const savedTheme = localStorage.getItem(THEME_KEY);
         if (savedTheme) applyTheme(savedTheme);
@@ -2248,9 +2210,13 @@
       }
 
       initEvents();
+
+      if (FIREBASE_DB_URL && navigator.onLine) {
+        await checkAndSyncMenu(false);
+      }
+
       renderAll(true);
       openAdminFromHashIfRequested();
-      checkAndSyncMenu(true);
 
       setInterval(updateWorkStatus, 60000);
     }
