@@ -1047,7 +1047,6 @@
     const VERSION_KEY = "abdulla_cafe_menu_ver_v14";
     const PASS_CACHE_KEY = "abdulla_cafe_admin_hash_v14";
     const THEME_KEY = "abdulla_cafe_theme_v14";
-    const VERSION_CHECK_INTERVAL_MS = 10000;
     const MAX_SAFE_PAYLOAD_BYTES = 3.5 * 1024 * 1024;
 
     const DEFAULT_CATEGORIES = [
@@ -1106,6 +1105,7 @@
       editingItemId: null,
       draftPhotoData: "",
       knownVersion: null,
+      lastRenderedSignature: "",
       usingFallbackCache: false,
       consecutiveSyncErrors: 0,
       isSyncing: false,
@@ -1313,7 +1313,7 @@
       }
       state.usingFallbackCache = true;
       updateCacheBadge();
-      renderAll();
+      renderAll(true);
       if (notify) {
         showToast("Baza vaqtincha javob bermadi — kesh ochildi");
       }
@@ -1389,7 +1389,6 @@
 
     async function checkAndSyncMenu(forceFull = false) {
       if (state.isSyncing) return;
-      if (!forceFull && document.hidden) return;
       if (!FIREBASE_DB_URL) {
         activateFallbackCache(false);
         return;
@@ -1400,25 +1399,8 @@
         return;
       }
 
-      if (state.consecutiveSyncErrors >= 4 && !forceFull) {
-        state.usingFallbackCache = true;
-        updateCacheBadge();
-        return;
-      }
-
       state.isSyncing = true;
       try {
-        const verRes = await fetch(`${FIREBASE_DB_URL}/menuVersion.json`, { cache: "no-store" });
-        if (!verRes.ok) throw new Error(`Version HTTP ${verRes.status}`);
-        const remoteVersion = await verRes.json();
-
-        if (!forceFull && remoteVersion && String(remoteVersion) === String(state.knownVersion)) {
-          state.usingFallbackCache = false;
-          state.consecutiveSyncErrors = 0;
-          updateCacheBadge();
-          return;
-        }
-
         const menuRes = await fetch(`${FIREBASE_DB_URL}/menuData.json`, { cache: "no-store" });
         if (!menuRes.ok) throw new Error(`Menu HTTP ${menuRes.status}`);
         const json = await menuRes.json();
@@ -1426,18 +1408,24 @@
           state.usingFallbackCache = false;
           state.consecutiveSyncErrors = 0;
           updateCacheBadge();
+          renderAll(forceFull);
           return;
         }
 
         const normalized = normalizeMenuData(json);
-        const resolvedVer = remoteVersion ? String(remoteVersion) : String(Date.now());
+        const resolvedVer = String(Date.now());
         state.data = normalized;
         state.knownVersion = resolvedVer;
         state.usingFallbackCache = false;
         state.consecutiveSyncErrors = 0;
         saveLocalCache(normalized, resolvedVer);
         updateCacheBadge();
-        renderAll();
+        renderAll(forceFull);
+        if (forceFull && state.isAdminAuthenticated) {
+          populateBrandForm();
+          renderAdminLists();
+          showToast("Menyu yangilandi!");
+        }
       } catch (err) {
         state.consecutiveSyncErrors += 1;
         console.warn("Sinxronlash xatosi, kesh zaxiraga o‘tilmoqda:", err);
@@ -1487,6 +1475,11 @@
     function renderCategories() {
       const bar = document.getElementById("categoryBar");
       const select = document.getElementById("admCategory");
+      const prevSelectedCat = select.value;
+
+      if (!state.data.categories.some(c => c.id === state.activeCategory)) {
+        state.activeCategory = "all";
+      }
 
       bar.innerHTML = state.data.categories.map(cat => {
         const active = state.activeCategory === cat.id ? "active" : "";
@@ -1502,6 +1495,10 @@
       select.innerHTML = selectableCats.map(c =>
         `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
       ).join("");
+
+      if (prevSelectedCat && selectableCats.some(c => c.id === prevSelectedCat)) {
+        select.value = prevSelectedCat;
+      }
     }
 
     function selectCategory(catId) {
@@ -1873,11 +1870,10 @@
         sessionStorage.removeItem(STORAGE_KEY);
         sessionStorage.removeItem(VERSION_KEY);
       } catch {}
-      state.data = cloneData(DEFAULT_DATA);
       state.knownVersion = null;
+      state.lastRenderedSignature = "";
       state.usingFallbackCache = false;
       updateCacheBadge();
-      renderAll();
     }
 
     function lockAdminSession() {
@@ -1915,7 +1911,7 @@
         telegramUrl: document.getElementById("brandTelegramInput").value.trim(),
         mapUrl: document.getElementById("brandMapInput").value.trim()
       };
-      renderBrand();
+      renderAll(true);
       await pushToFirebase(state.data);
       showToast("Kafe ma’lumotlari saqlandi!");
     }
@@ -1934,7 +1930,7 @@
       const id = "cat-" + Date.now();
       state.data.categories.push({ id, name, icon });
       nameInput.value = "";
-      renderCategories();
+      renderAll(true);
       renderAdminLists();
       await pushToFirebase(state.data);
       showToast("Yangi bo‘lim qo‘shildi!");
@@ -1950,7 +1946,7 @@
         if (item.category === catId) item.category = fallbackCat;
       });
       if (state.activeCategory === catId) state.activeCategory = "all";
-      renderAll();
+      renderAll(true);
       renderAdminLists();
       await pushToFirebase(state.data);
       showToast("Bo‘lim o‘chirildi");
@@ -2034,7 +2030,7 @@
           };
         }
         cancelEditItem();
-        renderMenu();
+        renderAll(true);
         renderAdminLists();
         await pushToFirebase(state.data);
         showToast("Mahsulot yangilandi!");
@@ -2052,7 +2048,7 @@
         };
         state.data.items.push(newItem);
         cancelEditItem();
-        renderMenu();
+        renderAll(true);
         renderAdminLists();
         await pushToFirebase(state.data);
         showToast("Yangi mahsulot qo‘shildi!");
@@ -2063,7 +2059,7 @@
       const item = state.data.items.find(i => i.id === itemId);
       if (!item) return;
       item.available = !item.available;
-      renderMenu();
+      renderAll(true);
       renderAdminLists();
       await pushToFirebase(state.data);
       showToast(item.available ? "Mavjud qilib belgilandi" : "Tugagan qilib belgilandi");
@@ -2074,7 +2070,7 @@
 
       state.data.items = state.data.items.filter(i => i.id !== itemId);
       if (state.editingItemId === itemId) cancelEditItem();
-      renderMenu();
+      renderAll(true);
       renderAdminLists();
       await pushToFirebase(state.data);
       showToast("Mahsulot o‘chirildi");
@@ -2133,7 +2129,7 @@
         const parsed = JSON.parse(text);
         state.data = normalizeMenuData(parsed);
         state.activeCategory = "all";
-        renderAll();
+        renderAll(true);
         populateBrandForm();
         renderAdminLists();
         await pushToFirebase(state.data);
@@ -2149,14 +2145,17 @@
       state.data = cloneData(DEFAULT_DATA);
       state.activeCategory = "all";
       cancelEditItem();
-      renderAll();
+      renderAll(true);
       populateBrandForm();
       renderAdminLists();
       await pushToFirebase(state.data);
       showToast("Asl menyu tiklandi!");
     }
 
-    function renderAll() {
+    function renderAll(force = false) {
+      const signature = JSON.stringify(state.data);
+      if (!force && signature === state.lastRenderedSignature) return;
+      state.lastRenderedSignature = signature;
       renderBrand();
       renderCategories();
       renderMenu();
@@ -2227,13 +2226,10 @@
         checkAndSyncMenu(true);
       });
       window.addEventListener("offline", () => activateFallbackCache(false));
-      window.addEventListener("focus", () => checkAndSyncMenu(false));
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           destroyAdminSessionImmediately();
           wipeAllCachesImmediately();
-        } else {
-          checkAndSyncMenu(true);
         }
       });
     }
@@ -2252,12 +2248,11 @@
       }
 
       initEvents();
-      renderAll();
+      renderAll(true);
       openAdminFromHashIfRequested();
       checkAndSyncMenu(true);
 
       setInterval(updateWorkStatus, 60000);
-      setInterval(() => checkAndSyncMenu(false), VERSION_CHECK_INTERVAL_MS);
     }
 
     initApp();
