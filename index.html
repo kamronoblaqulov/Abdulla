@@ -995,11 +995,11 @@
 
   <script>
     const DEFAULT_ADMIN_PASS_HASH = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9";
-    const FIREBASE_DB_URL = "https://abdulla-cafe-default-rtdb.firebaseio.com";
-    const STORAGE_KEY = "abdulla_cafe_menu_cache_v14";
-    const VERSION_KEY = "abdulla_cafe_menu_ver_v14";
-    const PASS_CACHE_KEY = "abdulla_cafe_admin_hash_v14";
-    const THEME_KEY = "abdulla_cafe_theme_v14";
+    const FIREBASE_DB_URL = "https://restoran-menyu-default-rtdb.firebaseio.com";
+    const STORAGE_KEY = "restoran_menyu_cache_v14";
+    const VERSION_KEY = "restoran_menyu_ver_v14";
+    const PASS_CACHE_KEY = "restoran_menyu_admin_hash_v14";
+    const THEME_KEY = "restoran_menyu_theme_v14";
     const MAX_SAFE_PAYLOAD_BYTES = 3.5 * 1024 * 1024;
 
     const DEFAULT_CATEGORIES = [
@@ -1227,7 +1227,7 @@
       try {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(VERSION_KEY);
-        localStorage.removeItem("abdulla_cafe_menu_cache_ts_v14");
+        localStorage.removeItem("restoran_menyu_cache_ts_v14");
       } catch {}
     }
 
